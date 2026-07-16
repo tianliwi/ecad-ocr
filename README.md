@@ -44,8 +44,26 @@ C:\eo\Scripts\python.exe app.py
 - `export.py` — Excel / Markdown 导出
 - `docs/superpowers/specs/` — 设计文档
 
-## 已知实现细节
+## 踩坑记录（重要）
 
-- 导入 paddle 前设置 `FLAGS_use_mkldnn=0` 并传 `enable_mkldnn=False`，
-  规避 paddle 3.x 在 CPU 上的 oneDNN/PIR bug。
+搭建过程中遇到的三个坑及解决办法：
+
+1. **Windows 长路径报错**
+   现象：`pip install paddlepaddle` 报 `OSError: [Errno 2] No such file or directory`，
+   路径指向 paddle 很深的头文件（如 `...cutlass_extensions...fine_grained_scale_zero_iterator.h`）。
+   原因：Windows MAX_PATH(260) 限制，Store 版 Python 的 site-packages 基础路径本身就很长。
+   解决：把虚拟环境建在**极短路径**下（本项目用 `C:\eo`），或启用系统长路径支持。
+
+2. **PP-StructureV3 缺少额外依赖**
+   现象：`DependencyError: PP-StructureV3 requires additional dependencies`。
+   解决：额外安装 `pip install "paddlex[ocr]"`。
+
+3. **paddle 3.x 在 CPU 上的 oneDNN/PIR bug**
+   现象：推理时报 `NotImplementedError: ConvertPirAttribute2RuntimeAttribute ... onednn`。
+   解决：导入 paddle 前设置 `FLAGS_use_mkldnn=0`，并给 `PPStructureV3` 传 `enable_mkldnn=False`
+   （见 `ocr_engine.py`）。
+
+## 其他实现细节
+
 - 禁用方向矫正 / 公式 / 印章 / 图表子模块以提速。
+- 模型在进程内只加载一次（`ocr_engine._get_pipeline` 单例）。
